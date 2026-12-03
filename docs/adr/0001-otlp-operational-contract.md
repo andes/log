@@ -20,8 +20,8 @@ y bootstrap OpenTelemetry.
 | Operacional | Errores, wide events, trazas, métricas, debug | OTLP → Alloy → Loki / Tempo / Prometheus | Según señal (ver §5) |
 | Auditoría / dominio | Quién hizo qué sobre qué (cumplimiento, historial) | Mongo (“andes logs”) | Nunca |
 
-- Tratar `@andes/log` v4 como capa **operacional** (Pino + OpenTelemetry).
-- Mantener auditoría en Mongo con la API de dominio existente hasta una migración explícita.
+- Tratar `@andes/log` v4 como capa **operacional** (Pino + OpenTelemetry) y, en paralelo, como hogar del canal de auditoría de dominio vía `./audit`.
+- Persistir la auditoría de dominio en Mongo mediante el subpath `@andes/log/audit` de v4 (mongoose como peer, conexión inyectada), conservando la colección `logs`.
 - No sustituir un evento de auditoría por un `logInfo` / wide event operacional.
 - Correlacionar ambos canales con `request_id` y `trace_id` cuando exista request HTTP; no copiar PHI a Loki.
 
@@ -81,6 +81,8 @@ Campos fijos además de resource:
 - Enriquecer solo con identificadores no sensibles (p. ej. `paciente.id` interno), nunca DNI u otra PHI.
 
 #### 3.4 Auditoría Mongo (contrato mínimo)
+
+Canal expuesto por `@andes/log/audit` (`createAuditLogger` con conexión inyectada). La API genérica `audit.log({ ... })` y el wrapper compatible `log(req, ...)` persisten el mismo documento; `query()` lo recupera.
 
 | Campo | Uso |
 |---|---|
@@ -152,7 +154,7 @@ Repo: `andes/observabilidad` (central + edge). Guía de integración: `docs/inte
 - Implementado en `@andes/log`: register temprano, require diferido de Pino, mixin de traza, wide event con `action` y sin duplicar resource, access pino-http off por defecto, `shutdownOtel()` exportado, sampler de trazas configurable y `httpMiddleware` tipado como `HttpLogger`.
 - Alinear `andes/observabilidad` (PLAN/README) a este contrato.
 - Validar: request HTTP → traza en Tempo + log en Loki con el mismo `trace_id`; sin duplicados por scrape Docker.
-- Conservar consumidores de auditoría Mongo hasta definir migración o paquete dedicado.
+- El canal de auditoría se expone como `@andes/log/audit` (Mongo, mongoose como peer, conexión inyectada, schema compatible con la colección `logs` de ANDES). ANDES migra sus call-sites de `log()`/`query()` a este subpath sin migrar datos.
 
 ## Referencias
 

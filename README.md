@@ -1,7 +1,7 @@
 # @andes/log v4
 
-Capa operacional: Pino + OpenTelemetry (OTLP → Alloy → Loki / Tempo / Prometheus)
-y wide events para Node.js + Express.
+Capa operacional (Pino + OpenTelemetry → OTLP) y auditoría de dominio (Mongo)
+para Node.js + Express.
 
 Contrato: [`docs/adr/0001-otlp-operational-contract.md`](./docs/adr/0001-otlp-operational-contract.md).
 
@@ -10,7 +10,7 @@ Contrato: [`docs/adr/0001-otlp-operational-contract.md`](./docs/adr/0001-otlp-op
 | Canal | Destino |
 |---|---|
 | Operacional (v4) | OTLP → Alloy → Loki / Tempo / Prometheus |
-| Auditoría / dominio | Mongo (“andes logs”), fuera de OTLP hasta migración explícita |
+| Auditoría / dominio | Mongo (“andes logs”) vía `@andes/log/audit` |
 
 - Usar **solo OTLP** como path de logs operacionales hacia Loki.
 - No habilitar `obs.enabled=true` (scrape stdout) en servicios que ya exportan OTLP logs: la doble ingesta genera líneas duplicadas en Loki.
@@ -31,7 +31,7 @@ En OTLP el nivel se filtra con pipe (`| level="error"`); el selector `{level="er
 ```json
 {
   "dependencies": {
-    "@andes/log": "file:../log"
+    "@andes/log": "^4.0.0"
   }
 }
 ```
@@ -117,6 +117,40 @@ process.on('SIGTERM', async () => {
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://localhost:4318` | Base OTLP del Alloy central |
 | `OTEL_TRACES_SAMPLER_RATIO` | `1` | Ratio de traces raíz (0-1); `traceSampleRatio` en `initObservability` tiene prioridad |
 | `APP_VERSION` | `npm_package_version` | `version` del wide event (`unknown` si no está definido) |
+
+## Auditoría de dominio (`@andes/log/audit`)
+
+Canal de auditoría (quién hizo qué sobre qué, con diff antes/después) persistido en
+Mongo. Usa mongoose como peer dependency y una conexión inyectada (sin globales).
+
+```typescript
+import { createAuditLogger } from '@andes/log/audit';
+
+const audit = createAuditLogger({ connection: mongoose.connection });
+
+// Genérica (sujeto abierto: 'paciente' | 'receta' | 'usuario' | ...)
+await audit.log({
+    operacion: 'receta.anular',
+    sujeto: { tipo: 'receta', id: recetaId },
+    usuario: { id: req.user._id },
+    organizacion: { id: orgId },
+    payload: { anterior: recetaOriginal, valor: recetaAnulada },
+    requestId: req.request_id,
+    traceId: activeTraceId(),
+});
+
+// Compatible con la firma de @andes/log v2/v3 (para migrar ANDES)
+await audit.log(req, 'profesional:put', null, 'profesional:put', resultado, original);
+
+// Lectura
+const docs = await audit.query({ key: 'receta.anular', desde, hasta, limit: 50 });
+```
+
+El documento persistido es compatible con la colección `logs` de ANDES
+(`key`, `paciente`, `operacion`, `fecha`, `usuario`, `app`, `organizacion`,
+`data.anterior`/`data.valor`, `cliente`, `servidor`, `error`) más `requestId`/`traceId`.
+Los campos de dominio específicos van en `data.valor`; no emitir PII/PHI fuera de
+este canal.
 
 ## Validación contra el stack
 
