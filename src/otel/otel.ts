@@ -4,9 +4,9 @@ import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-http';
 import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-http';
 import { PeriodicExportingMetricReader } from '@opentelemetry/sdk-metrics';
 import { BatchLogRecordProcessor } from '@opentelemetry/sdk-logs';
-import { Resource } from '@opentelemetry/resources';
+import { resourceFromAttributes } from '@opentelemetry/resources';
 import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node';
-import { ParentBasedSampler, TraceIdRatioBasedSampler } from '@opentelemetry/sdk-trace-base';
+import { ParentBasedSampler, TraceIdRatioBasedSampler } from '@opentelemetry/sdk-trace';
 
 export interface OtelConfig {
     serviceName: string;
@@ -49,7 +49,7 @@ export function initOtel(config: OtelConfig): NodeSDK {
     const endpoint = (config.endpoint || process.env.OTEL_EXPORTER_OTLP_ENDPOINT || 'http://localhost:4318').replace(/\/$/, '');
     const serviceName = config.serviceName || process.env.SERVICE_NAME || 'unknown';
 
-    const resource = new Resource({
+    const resource = resourceFromAttributes({
         'service.name': serviceName,
         'service.instance.id': config.instanceId || process.env.INSTANCE_ID || '1',
         'deployment.environment': config.environment || process.env.DEPLOYMENT_ENVIRONMENT || 'local',
@@ -59,14 +59,16 @@ export function initOtel(config: OtelConfig): NodeSDK {
         resource,
         sampler: new ParentBasedSampler({ root: new TraceIdRatioBasedSampler(resolveSampleRatio(config.traceSampleRatio)) }),
         traceExporter: new OTLPTraceExporter({ url: `${endpoint}/v1/traces` }),
-        metricReader: new PeriodicExportingMetricReader({
-            exporter: new OTLPMetricExporter({ url: `${endpoint}/v1/metrics` }),
-            exportIntervalMillis: 5000,
-        }),
+        metricReaders: [
+            new PeriodicExportingMetricReader({
+                exporter: new OTLPMetricExporter({ url: `${endpoint}/v1/metrics` }),
+                exportIntervalMillis: 5000,
+            }),
+        ],
         logRecordProcessors: [
-            new BatchLogRecordProcessor(
-                new OTLPLogExporter({ url: `${endpoint}/v1/logs` })
-            ),
+            new BatchLogRecordProcessor({
+                exporter: new OTLPLogExporter({ url: `${endpoint}/v1/logs` }),
+            }),
         ],
         instrumentations: [
             getNodeAutoInstrumentations({

@@ -46,17 +46,16 @@
         "README.md"
     ],
     "dependencies": {
-        "@opentelemetry/api": "^1.9.0",
-        "@opentelemetry/api-logs": "^0.57.2",
-        "@opentelemetry/auto-instrumentations-node": "^0.56.0",
-        "@opentelemetry/exporter-logs-otlp-http": "^0.57.2",
-        "@opentelemetry/exporter-metrics-otlp-http": "^0.57.0",
-        "@opentelemetry/exporter-trace-otlp-http": "^0.57.0",
-        "@opentelemetry/resources": "^1.30.0",
-        "@opentelemetry/sdk-logs": "^0.57.2",
-        "@opentelemetry/sdk-metrics": "^1.30.0",
-        "@opentelemetry/sdk-node": "^0.57.0",
-        "@opentelemetry/sdk-trace-base": "^1.30.0",
+        "@opentelemetry/api": "^1.10.0",
+        "@opentelemetry/auto-instrumentations-node": "^0.83.1",
+        "@opentelemetry/exporter-logs-otlp-http": "^0.302.0",
+        "@opentelemetry/exporter-metrics-otlp-http": "^0.302.0",
+        "@opentelemetry/exporter-trace-otlp-http": "^0.302.0",
+        "@opentelemetry/resources": "^3.1.2",
+        "@opentelemetry/sdk-logs": "^3.1.2",
+        "@opentelemetry/sdk-metrics": "^3.1.2",
+        "@opentelemetry/sdk-node": "^0.302.0",
+        "@opentelemetry/sdk-trace": "^3.1.2",
         "pino": "^9.0.0",
         "pino-http": "^10.0.0"
     },
@@ -73,6 +72,6 @@
         "pino": "^9.0.0",
         "typescript": "^5.3.0",
         "typescript-eslint": "^8.61.1",
-        "vitest": "^3.2.4"
+        "vitest": "^5.1.2"
     }
 }
