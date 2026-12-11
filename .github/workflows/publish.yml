@@ -1,0 +1,59 @@
+name: Publish
+
+# Prod: cada push a master corre semantic-release. Si hay release (feat/fix/BREAKING CHANGE),
+# se crea el tag y el release en GitHub y se publica esa versión en npm con el dist-tag latest.
+# Dev: un pull request con el label publish-dev publica un prerelease con el dist-tag dev.
+# El Trusted Publisher de @andes/log en npm apunta a este archivo (publish.yml).
+on:
+  push:
+    branches: [master]
+  pull_request:
+    types: [labeled, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.event_name == 'push'
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    uses: andes/shared-workflows/.github/workflows/semantic-release.yml@v1
+    with:
+      branches: "['master']"
+
+  prod:
+    needs: release
+    if: needs.release.outputs.published == 'true'
+    permissions:
+      contents: read
+      id-token: write
+    uses: andes/shared-workflows/.github/workflows/npm-publish.yml@v1
+    with:
+      version: ${{ needs.release.outputs.version }}
+      ref: ${{ needs.release.outputs.sha }}
+      install: npm ci
+      build: npm run build
+
+  dev:
+    if: >
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event.action != 'labeled' || github.event.label.name == 'publish-dev') &&
+      contains(github.event.pull_request.labels.*.name, 'publish-dev')
+    permissions:
+      contents: read
+      id-token: write
+    uses: andes/shared-workflows/.github/workflows/npm-publish.yml@v1
+    with:
+      ref: ${{ github.event.pull_request.head.sha }}
+      prerelease_id: dev.${{ github.event.pull_request.number }}.${{ github.run_number }}
+      dist_tag: dev
+      install: npm ci
+      build: npm run build
