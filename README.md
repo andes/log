@@ -158,3 +158,33 @@ este canal.
 2. Emitir un request 200 (o forzar sample) y un 500.
 3. Comprobar traza en Tempo y log en Loki con el mismo `trace_id`.
 4. Comprobar que no existan líneas duplicadas por scrape Docker (`obs.enabled`).
+
+## Publicación
+
+La publicación la hace GitHub Actions (`.github/workflows/publish.yml`) con [Trusted Publishing](https://docs.npmjs.com/trusted-publishers) de npm: no hay tokens de npm.
+
+- **Prod:** cada merge a `master` corre semantic-release. Si hay un `feat:`, `fix:` o `BREAKING CHANGE`, crea el tag `vX.Y.Z` y el release en GitHub, y publica esa versión en npm con el dist-tag `latest`. Con `ci:`, `docs:`, `chore:`, etc. no se publica nada.
+- **Dev:** un pull request con el label `publish-dev` publica un prerelease `X.Y.Z-dev.<PR>.<run>` con el dist-tag `dev` (`npm install @andes/log@dev`). No toca `latest`.
+
+`package.json` no se actualiza: la versión se fija al publicar.
+
+### Versionado semántico
+
+`MAJOR.MINOR.PATCH`: `PATCH` para arreglos, `MINOR` para funcionalidad nueva compatible, `MAJOR` para cambios que rompen compatibilidad. Al subir una parte, las de la derecha vuelven a cero.
+
+### Conventional commits
+
+El título del PR (con squash merge, el mensaje del commit) define la versión. Formato: `tipo(scope opcional): descripción`, con el tipo en minúscula. El check `pr-title.yml` falla si no se respeta.
+
+| Tipo | Versión |
+|---|---|
+| `fix:` | patch |
+| `feat:` | minor |
+| `feat!:` o `BREAKING CHANGE:` en el cuerpo | major |
+| `ci:`, `docs:`, `chore:`, `refactor:` | no publica |
+
+```
+feat(audit): agrega el evento de login
+fix: corrige el service.name por defecto
+feat!: elimina la API de logger v3
+```
